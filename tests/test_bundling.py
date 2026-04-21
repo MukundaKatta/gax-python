@@ -469,6 +469,50 @@ class TestExecutor_RequestByteTrigger(unittest2.TestCase):
                 self.assertEqual(_Bundled([an_elt] * elts_for_threshold),
                                  got_event.result)
 
+    def test_request_byte_threshold_applies_buffer(self):
+        an_elt = 'dummy message'
+        an_id = 'bundle_id'
+        api_call = _return_request
+        raw_size = len(an_elt.encode('utf-8'))
+        threshold = int(raw_size * 2.1)
+        options = BundleOptions(request_byte_threshold=threshold)
+        bundler = bundling.Executor(options)
+
+        first_event = bundler.schedule(
+            api_call,
+            an_id,
+            SIMPLE_DESCRIPTOR,
+            _Bundled([an_elt])
+        )
+        self.assertFalse(first_event.is_set())
+
+        second_event = bundler.schedule(
+            api_call,
+            an_id,
+            SIMPLE_DESCRIPTOR,
+            _Bundled([an_elt])
+        )
+        self.assertTrue(second_event.is_set())
+        self.assertEqual(_Bundled([an_elt] * 2), second_event.result)
+
+    def test_request_byte_threshold_uses_utf8_bytes(self):
+        an_elt = '🙂'
+        an_id = 'bundle_id'
+        api_call = _return_request
+        threshold = len(an_elt.encode('utf-8'))
+        options = BundleOptions(request_byte_threshold=threshold)
+        bundler = bundling.Executor(options)
+
+        got_event = bundler.schedule(
+            api_call,
+            an_id,
+            SIMPLE_DESCRIPTOR,
+            _Bundled([an_elt])
+        )
+
+        self.assertTrue(got_event.is_set())
+        self.assertEqual(_Bundled([an_elt]), got_event.result)
+
 
 class TestExecutor_DelayThreshold(unittest2.TestCase):
 

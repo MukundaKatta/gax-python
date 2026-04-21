@@ -49,9 +49,22 @@ from __future__ import absolute_import
 import collections
 import copy
 import logging
+import math
 import threading
 
 _LOG = logging.getLogger(__name__)
+_REQUEST_BYTE_BUFFER_RATIO = 1.1
+
+
+def _element_bytesize(element):
+    """Computes the approximate serialized size of a bundled element."""
+    if hasattr(element, 'ByteSize'):
+        return element.ByteSize()
+    if isinstance(element, bytes):
+        return len(element)
+    if isinstance(element, str):
+        return len(element.encode('utf-8'))
+    return len(str(element))
 
 
 def _str_dotted_getattr(obj, name):
@@ -140,7 +153,9 @@ class Task(object):
     @property
     def request_bytesize(self):
         """The size of in bytes of the bundled field elements."""
-        return sum(len(str(e)) for elts in self._in_deque for e in elts)
+        raw_size = sum(_element_bytesize(e) for elts in self._in_deque
+                       for e in elts)
+        return int(math.ceil(raw_size * _REQUEST_BYTE_BUFFER_RATIO))
 
     def run(self):
         """Call the task's func.
